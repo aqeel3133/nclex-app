@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NCLEX Quiz Manager PRO</title>
+<style>
+body{background:#000;color:#fff;font-family:Arial;max-width:1100px;margin:auto;padding:20px}
+textarea{width:100%;height:320px;background:#111;color:#00ff88;padding:15px;border:none;border-radius:10px}
+button,input,select{width:100%;padding:12px;background:#00bfff;color:#fff;border:none;border-radius:10px;margin-top:8px;font-size:18px;cursor:pointer}
+.option{display:block;width:100%;margin:8px 0;padding:12px;background:#222;color:#fff;border-radius:8px}
+.correct{background:green!important}.wrong{background:red!important}
+#quiz{display:none}
+#timer{font-size:28px;color:gold;margin:10px 0}
+#homeBtn{position:fixed;top:10px;left:10px;width:auto;padding:10px 20px;z-index:9999}
+</style>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="NCLEX Quiz">
+</head>
+
+<body>
+
+<button id="homeBtn" onclick="goHome()">🏠 Home</button>
+
+<div id="setup">
+<h1>🩺 NCLEX Quiz Manager PRO</h1>
+
+<input id="saveName" placeholder="Quiz Name">
+
+<button onclick="saveQuizCode()">💾 Save Quiz</button>
+
+<select id="savedList">
+<option value="">📂 Saved Quizzes</option>
+</select>
+
+<button onclick="loadQuizCode()">📥 Load Quiz</button>
+<button onclick="deleteQuizCode()">🗑 Delete Quiz</button>
+<button onclick="clearQuizCode()">🧹 Clear Code</button>
+
+<textarea id="questionsInput" placeholder="Paste questions here"></textarea>
+
+<button onclick="startQuiz()">▶ Start Quiz</button>
+<button onclick="resumeProgress()">▶ Resume Progress</button>
+</div>
+
+<div id="quiz">
+<div id="scoreBox"></div>
+<div id="progress"></div>
+<div id="timer"></div>
+<button onclick="pauseTimer()">⏸ Pause / Resume</button>
+<button onclick="saveProgress()">💾 Save Progress</button>
+<h2 id="question"></h2>
+<div id="options"></div>
+<div id="result"></div>
+</div>
+
+<script>
+let quiz=[],wrongQuestions=[],current=0,score=0;
+let timer,timeLeft=60,paused=false;
+let bestScore=localStorage.getItem("bestScore")||0;
+
+function goHome(){
+clearInterval(timer);
+document.getElementById("quiz").style.display="none";
+document.getElementById("setup").style.display="block";
+}
+
+function refreshSavedList(){
+let list=document.getElementById("savedList");
+list.innerHTML='<option value="">📂 Saved Quizzes</option>';
+for(let i=0;i<localStorage.length;i++){
+let key=localStorage.key(i);
+if(key.startsWith("quiz_")){
+list.innerHTML+=`<option value="${key}">${key.replace("quiz_","")}</option>`;
+}
+}
+}
+
+function saveQuizCode(){
+let name=document.getElementById("saveName").value.trim();
+if(!name)return alert("Enter name");
+localStorage.setItem("quiz_"+name,document.getElementById("questionsInput").value);
+refreshSavedList();
+}
+
+function loadQuizCode(){
+let key=document.getElementById("savedList").value;
+if(key) document.getElementById("questionsInput").value=localStorage.getItem(key);
+}
+
+function deleteQuizCode(){
+let key=document.getElementById("savedList").value;
+if(key){localStorage.removeItem(key);refreshSavedList();}
+}
+
+function clearQuizCode(){
+document.getElementById("questionsInput").value="";
+}
+
+function startQuiz(){
+try{
+quiz=eval(document.getElementById("questionsInput").value.trim());
+}catch(e){
+alert("Invalid code");
+return;
+}
+document.getElementById("setup").style.display="none";
+document.getElementById("quiz").style.display="block";
+current=0;score=0;wrongQuestions=[];
+loadQuestion();
+}
+
+function startTimer(){
+clearInterval(timer);
+timeLeft=60;
+document.getElementById("timer").innerHTML="⏳ "+timeLeft;
+timer=setInterval(()=>{
+timeLeft--;
+document.getElementById("timer").innerHTML="⏳ "+timeLeft;
+if(timeLeft<=0){clearInterval(timer);wrongQuestions.push(quiz[current]);nextQuestion();}
+},1000);
+}
+
+function pauseTimer(){
+if(!paused){clearInterval(timer);paused=true;}
+else{
+paused=false;
+timer=setInterval(()=>{
+timeLeft--;
+document.getElementById("timer").innerHTML="⏳ "+timeLeft;
+if(timeLeft<=0){clearInterval(timer);wrongQuestions.push(quiz[current]);nextQuestion();}
+},1000);
+}
+}
+
+let currentOptions=[];
+
+function loadQuestion(){
+startTimer();
+let q=quiz[current];
+document.getElementById("scoreBox").innerHTML="🏆 Best Score: "+bestScore;
+document.getElementById("progress").innerHTML=`Question ${current+1}/${quiz.length}`;
+document.getElementById("question").innerHTML=q.q;
+
+currentOptions=q.o.map((text,index)=>({text,index}));
+for(let i=currentOptions.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[currentOptions[i],currentOptions[j]]=[currentOptions[j],currentOptions[i]];
+}
+
+let h="";
+currentOptions.forEach((x,i)=>h+=`<button class="option" onclick="checkAnswer(${i})">${x.text}</button>`);
+document.getElementById("options").innerHTML=h;
+}
+
+function checkAnswer(ans){
+clearInterval(timer);
+let btn=document.querySelectorAll(".option");
+let selectedOriginal=currentOptions[ans].index;
+let correctDisplay=currentOptions.findIndex(x=>x.index===quiz[current].a);
+
+if(selectedOriginal===quiz[current].a){
+score++;
+btn[ans].classList.add("correct");
+}else{
+btn[ans].classList.add("wrong");
+btn[correctDisplay].classList.add("correct");
+wrongQuestions.push(quiz[current]);
+}
+setTimeout(nextQuestion,1200);
+}
+
+function nextQuestion(){
+current++;
+if(current<quiz.length){loadQuestion();return;}
+if(wrongQuestions.length){
+quiz=[...wrongQuestions];
+wrongQuestions=[];
+current=0;
+loadQuestion();
+return;
+}
+document.getElementById("quiz").innerHTML=`<h1>Finished</h1><h2>Score ${score}</h2><button onclick="goHome()">🏠 Home</button>`;
+}
+
+function saveProgress(){
+localStorage.setItem("quiz_progress",JSON.stringify({quiz,current,score,wrongQuestions,timeLeft}));
+}
+
+function resumeProgress(){
+let d=JSON.parse(localStorage.getItem("quiz_progress"));
+if(!d)return;
+quiz=d.quiz;current=d.current;score=d.score;wrongQuestions=d.wrongQuestions;timeLeft=d.timeLeft;
+document.getElementById("setup").style.display="none";
+document.getElementById("quiz").style.display="block";
+loadQuestion();
+}
+
+refreshSavedList();
+</script>
+</body>
+</html>
