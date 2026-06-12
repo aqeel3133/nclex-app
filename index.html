@@ -41,7 +41,7 @@ button,input,select{width:100%;padding:12px;background:#00bfff;color:#fff;border
 
 <textarea id="questionsInput" placeholder="Paste questions here"></textarea>
 
-<button onclick="startQuiz()">▶ Start Quiz</button>
+<button onclick="convertTextToQuiz()">🧠 Convert Text To Quiz</button><button onclick="startQuiz()">▶ Start Quiz</button>
 <button onclick="resumeProgress()">▶ Resume Progress</button>
 </div>
 
@@ -52,7 +52,7 @@ button,input,select{width:100%;padding:12px;background:#00bfff;color:#fff;border
 <button onclick="pauseTimer()">⏸ Pause / Resume</button>
 <button onclick="saveProgress()">💾 Save Progress</button>
 <h2 id="question"></h2>
-<div id="options"></div>
+<div id="options"></div><div id="translationBox" style="margin-top:15px;padding:15px;background:#111;border-radius:10px;color:#ffd700;line-height:1.8;direction:rtl;text-align:right"></div>
 <div id="result"></div>
 </div>
 
@@ -82,6 +82,50 @@ function saveQuizCode(){
 let name=document.getElementById("saveName").value.trim();
 if(!name)return alert("Enter name");
 localStorage.setItem("quiz_"+name,document.getElementById("questionsInput").value);
+
+function convertTextToQuiz(){
+let txt=document.getElementById('questionsInput').value.trim();
+if(!txt) return;
+
+let blocks=txt.split(/\n\s*\n+/);
+let result=[];
+
+for(let block of blocks){
+ let lines=block.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(lines.length<2) continue;
+
+ let q=lines[0];
+ let opts=[];
+ let ans=0;
+
+ for(let i=1;i<lines.length;i++){
+   let line=lines[i];
+
+   line=line.replace(/^[A-Da-d][\.|\)]\s*/,''); // A. B.
+   
+   if(line.startsWith('*')){
+      ans=opts.length;
+      line=line.substring(1).trim();
+   }
+
+   if(/^answer\s*:/i.test(lines[i])){
+      let m=lines[i].match(/answer\s*:\s*([A-D])/i);
+      if(m) ans=m[1].toUpperCase().charCodeAt(0)-65;
+      continue;
+   }
+
+   opts.push(line);
+ }
+
+ if(opts.length>=2){
+   result.push({q:q,o:opts,a:ans});
+ }
+}
+
+document.getElementById('questionsInput').value=JSON.stringify(result,null,2);
+alert('Converted '+result.length+' questions');
+}
+
 refreshSavedList();
 }
 
@@ -92,7 +136,51 @@ if(key) document.getElementById("questionsInput").value=localStorage.getItem(key
 
 function deleteQuizCode(){
 let key=document.getElementById("savedList").value;
-if(key){localStorage.removeItem(key);refreshSavedList();}
+if(key){localStorage.removeItem(key);
+function convertTextToQuiz(){
+let txt=document.getElementById('questionsInput').value.trim();
+if(!txt) return;
+
+let blocks=txt.split(/\n\s*\n+/);
+let result=[];
+
+for(let block of blocks){
+ let lines=block.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(lines.length<2) continue;
+
+ let q=lines[0];
+ let opts=[];
+ let ans=0;
+
+ for(let i=1;i<lines.length;i++){
+   let line=lines[i];
+
+   line=line.replace(/^[A-Da-d][\.|\)]\s*/,''); // A. B.
+   
+   if(line.startsWith('*')){
+      ans=opts.length;
+      line=line.substring(1).trim();
+   }
+
+   if(/^answer\s*:/i.test(lines[i])){
+      let m=lines[i].match(/answer\s*:\s*([A-D])/i);
+      if(m) ans=m[1].toUpperCase().charCodeAt(0)-65;
+      continue;
+   }
+
+   opts.push(line);
+ }
+
+ if(opts.length>=2){
+   result.push({q:q,o:opts,a:ans});
+ }
+}
+
+document.getElementById('questionsInput').value=JSON.stringify(result,null,2);
+alert('Converted '+result.length+' questions');
+}
+
+refreshSavedList();}
 }
 
 function clearQuizCode(){
@@ -135,6 +223,21 @@ if(timeLeft<=0){clearInterval(timer);wrongQuestions.push(quiz[current]);nextQues
 }
 }
 
+
+async function translateQuestionFull(q){
+const box=document.getElementById('translationBox');
+box.innerHTML='⏳ جاري الترجمة...';
+try{
+let text=q.q+"\n"+q.o.map((x,i)=>String.fromCharCode(65+i)+". "+x).join("\n");
+const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q='+encodeURIComponent(text));
+const d=await r.json();
+const translated=d[0].map(x=>x[0]).join('');
+box.innerHTML=translated.replace(/\n/g,'<br>');
+}catch(e){
+box.innerHTML='تعذر تحميل الترجمة';
+}
+}
+
 let currentOptions=[];
 
 function loadQuestion(){
@@ -142,7 +245,7 @@ startTimer();
 let q=quiz[current];
 document.getElementById("scoreBox").innerHTML="🏆 Best Score: "+bestScore;
 document.getElementById("progress").innerHTML=`Question ${current+1}/${quiz.length}`;
-document.getElementById("question").innerHTML=q.q;
+document.getElementById("question").innerHTML=q.q; translateQuestionFull(q);
 
 currentOptions=q.o.map((text,index)=>({text,index}));
 for(let i=currentOptions.length-1;i>0;i--){
@@ -196,6 +299,50 @@ quiz=d.quiz;current=d.current;score=d.score;wrongQuestions=d.wrongQuestions;time
 document.getElementById("setup").style.display="none";
 document.getElementById("quiz").style.display="block";
 loadQuestion();
+}
+
+
+function convertTextToQuiz(){
+let txt=document.getElementById('questionsInput').value.trim();
+if(!txt) return;
+
+let blocks=txt.split(/\n\s*\n+/);
+let result=[];
+
+for(let block of blocks){
+ let lines=block.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(lines.length<2) continue;
+
+ let q=lines[0];
+ let opts=[];
+ let ans=0;
+
+ for(let i=1;i<lines.length;i++){
+   let line=lines[i];
+
+   line=line.replace(/^[A-Da-d][\.|\)]\s*/,''); // A. B.
+   
+   if(line.startsWith('*')){
+      ans=opts.length;
+      line=line.substring(1).trim();
+   }
+
+   if(/^answer\s*:/i.test(lines[i])){
+      let m=lines[i].match(/answer\s*:\s*([A-D])/i);
+      if(m) ans=m[1].toUpperCase().charCodeAt(0)-65;
+      continue;
+   }
+
+   opts.push(line);
+ }
+
+ if(opts.length>=2){
+   result.push({q:q,o:opts,a:ans});
+ }
+}
+
+document.getElementById('questionsInput').value=JSON.stringify(result,null,2);
+alert('Converted '+result.length+' questions');
 }
 
 refreshSavedList();
